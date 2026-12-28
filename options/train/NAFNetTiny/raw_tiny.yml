@@ -1,0 +1,39 @@
+# RGGB RAW 去噪训练配置(由 scripts/raw/train_raw.py 读取,不走 BasicSR 的 train.py)
+data:
+  train_glob: ./datasets/raw_patches/train/*.npy
+  val_glob:   ./datasets/raw_patches/val/*.npy
+  # 微调阶段(真实噪声对,如 sid_prepare.py pairs 的输出);不需要时保持注释
+  # pair_train_glob: ./datasets/sid_pairs/train/*.npz
+  # pair_val_glob:   ./datasets/sid_pairs/val/*.npz
+  # pair_mix: 0.5            # 每个样本取真实对的概率
+  patch: 128                 # packed 像素(= 256x256 raw)
+  # 噪声表:优先读 noise_table_json(calib_noise.py 的输出);没有则用下面的占位值。
+  # 占位值只是示例,必须换成你自己传感器的标定值 [a, b]
+  noise_table_json: ./datasets/noise_table.json
+  noise_table:               # 无标定数据时的宽范围占位表,按 Brooks 等人的采样关系 b=exp(2.18*ln a+1.2) 生成(未含随机项)
+    - [1.0e-4, 6.3e-9]       # GAT σ_g ≈ 0.005
+    - [2.2e-4, 3.6e-8]
+    - [4.9e-4, 2.05e-7]
+    - [1.1e-3, 1.17e-6]
+    - [2.4e-3, 6.65e-6]
+    - [5.4e-3, 3.79e-5]
+    - [1.2e-2, 2.16e-4]      # GAT σ_g ≈ 0.064;拿到你的传感器标定后必须替换
+network:
+  in_ch: 5
+  out_ch: 4
+  width: 16
+  enc_blk_nums: [1, 1]
+  middle_blk_num: 1          # 感受野 28 -> 严格 halo 取 16
+  dec_blk_nums: [1, 1]
+  norm: none                 # 训练发散时改 bn(导出前需把 BN 折叠进卷积)
+train:
+  batch: 32
+  lr: 1.0e-3
+  total_iter: 200000
+  clip: 1.0
+  val_freq: 10000
+  num_workers: 8
+  resume: null               # 微调/QAT 时填 .pth 路径,并把 lr 改为 1e-4
+infer:
+  core: 48                   # packed 像素;core、halo 都须是 4 的倍数
+  halo: 16

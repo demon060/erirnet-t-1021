@@ -1,0 +1,38 @@
+# ERIRNet-T / -S 复现配置(scripts/raw/erir_train.py),依据 NTIRE 2025 RAW Image Restoration 挑战报告 5.1 节与 Table 9。
+# 报告设置:Adam(0.5, 0.999)、L1、batch 16、输入 512x512x4;阶段 1/2/3 分别 1000/2000/1000 epoch;
+#           lr:阶段 1 为 1e-4,阶段 3 降到 1e-5;MultiStepLR(里程碑未给出,这里取 50/75/90% 与 gamma 0.5,属假设)。
+# 训练集:报告为 2139 个 512x512x4 的 packed RGGB 干净块(多款手机的 RAW),在线退化。
+data:
+  # 干净 packed 块:python scripts/raw/prep_raw.py <原始RAW目录> datasets/raw_patches/train 512   (非重叠 512 块)
+  train_glob: ./datasets/raw_patches/train/*.npy
+  val_glob:   ./datasets/raw_patches/val/*.npy
+  patch: 512                 # 报告训练输入为整块 512x512x4;显存不够可改 256
+  val_patch: 256
+  val_n: 50
+  degrade:                   # 在线退化,见 basicsr/utils/erir_degrade.py
+    levels: [1, 2, 3]        # 训练时各档均匀采样(报告未给出训练混合比例,属假设);验证时按档分别报告
+    noise: brooks            # brooks | hetero | table
+    # table: ./datasets/noise_table.json      # noise: table 时使用(calib_noise.py 的输出或 DNG NoiseProfile)
+    clip: false
+    # external: "my_pkg.aisp_degrade:degrade"  # 官方 AISP 退化管线(github.com/mv-lab/AISP),写了就忽略上面其余键
+  # 阶段 2 教师逐设备微调用的真实噪声对(sid_prepare.py pairs / sidd_prepare.py 输出),不需要时保持注释
+  # pair_train_glob: ./datasets/sidd_pairs/train/*.npz
+  # pair_mix: 0.5
+student:
+  preset: tiny               # 图 16:通道 32/48/64/64,编码 2/2/2,中间 2,解码 2/1/1;0.188M 参数(报告 0.19M)
+teacher:
+  preset: small              # ERIRNet-S(图 15,4.86M);报告里的教师是 X-Restormer,不是 ERIRNet-S
+  # external: "xrestormer_module:XRestormer"   # 改用外部教师:须 4 通道入/出、同尺寸
+  # kwargs: {}
+# 显存不足(CUDA OOM)时按顺序尝试:
+#   1) accum 调大(4 -> 8 -> 16):有效 batch 不变,显存按小批缩小,不改变训练数学
+#   2) student/teacher 下加 overrides: {use_checkpoint: true}:梯度检查点,再省大量显存,速度约慢 30%
+#   3) stages.N.amp: bf16:激活减半,精度略有风险(去噪对数值敏感,建议最后再用)
+#   4) data.patch 改 256:显存约降到 1/4,但与报告的整块 512 输入不同
+# 先用 scripts/raw/erir_profile.py --train-mem 探测各 batch 的显存峰值。
+stages:
+  # epochs 按"训练块数 // batch"换算为迭代数;也可改写 iters 直接指定
+  1: {accum: 4, epochs: 1000, lr: 1.0e-4, batch: 16, num_workers: 8}
+  2: {accum: 4, epochs: 2000, lr: 1.0e-4, batch: 16, num_workers: 8}
+  3: {accum: 4, epochs: 1000, lr: 1.0e-5, batch: 16, num_workers: 8,
+      init: 'erir_{tag}_stage1_best.pth', teacher_ckpt: 'erir_teacher_stage2_best.pth', gt_weight: 0.0}
