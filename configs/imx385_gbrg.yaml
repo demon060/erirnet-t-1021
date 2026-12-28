@@ -10,6 +10,8 @@ sensor:
   alignment: lsb
   bayer_pattern: GBRG
   packed_channel_order: [G1, B, R, G2]
+  model_channel_order: [R, G1, G2, B]
+  sensor_to_model_channel_index: [2, 0, 3, 1]
   black_level: [240, 240, 240, 240]
   white_level: 4095
   analog_gain_db: 30.0
