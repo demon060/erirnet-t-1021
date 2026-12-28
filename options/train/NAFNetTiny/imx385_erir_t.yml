@@ -8,6 +8,9 @@ data:
   patch: 256
   val_patch: 256
   val_n: 100
+  # Optional real paired patches for stage-2 teacher fine-tuning:
+  # pair_train_glob: ./datasets/imx385_pairs/train/*.npz
+  # pair_mix: 0.5
   degrade:
     levels: [1]                 # pure denoising, no synthetic blur
     noise: table
