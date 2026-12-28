@@ -1,0 +1,50 @@
+# IMX385-only ERIRNet-T training.
+# Input clean patches: uint16 [4,256,256], packed RGGB canonical model order [R,G1,G2,B].
+# raw_max=65535 is required because imx385_prepare_clean.py stores patches on uint16 scale.
+data:
+  train_glob: ./datasets/imx385_clean/train/*.npy
+  val_glob: ./datasets/imx385_clean/val/*.npy
+  raw_max: 65535
+  patch: 256
+  val_patch: 256
+  val_n: 100
+  degrade:
+    levels: [1]                 # pure denoising, no synthetic blur
+    noise: table
+    table: ./datasets/imx385_noise_table.json
+    clip: false
+student:
+  preset: tiny
+teacher:
+  preset: small
+stages:
+  1:
+    iters: 100000
+    lr: 1.0e-4
+    batch: 16
+    accum: 4
+    num_workers: 8
+    val_freq: 5000
+    milestones: [0.5, 0.75, 0.9]
+    gamma: 0.5
+  2:
+    iters: 150000
+    lr: 1.0e-4
+    batch: 8
+    accum: 4
+    num_workers: 8
+    val_freq: 5000
+    milestones: [0.5, 0.75, 0.9]
+    gamma: 0.5
+  3:
+    iters: 100000
+    lr: 1.0e-5
+    batch: 16
+    accum: 4
+    num_workers: 8
+    val_freq: 5000
+    milestones: [0.5, 0.75, 0.9]
+    gamma: 0.5
+    init: "erir_tiny_stage1_best.pth"
+    teacher_ckpt: "erir_teacher_stage2_best.pth"
+    gt_weight: 0.1
