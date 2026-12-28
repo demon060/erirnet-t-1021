@@ -1,14 +1,11 @@
 """Sony IMX385 RAW12 (uint16 container) helpers for GBRG Bayer data.
-Packed channel order is [G1, B, R, G2]:
-    G1 B
-    R  G2
-Black levels use the same packed-channel order. Select word alignment explicitly.
+Packed sensor channel order is [G1, B, R, G2]. Existing model checkpoints in this
+repository were trained with canonical RGGB channel order [R, G1, G2, B].
 """
 from pathlib import Path
 import numpy as np
 
 def read_raw12_u16(path, width=1920, height=1080, alignment="lsb"):
-    """Read little-endian uint16 words, one sample per pixel."""
     path = Path(path)
     expected = int(width) * int(height) * 2
     actual = path.stat().st_size
@@ -42,8 +39,21 @@ def unpack_gbrg(packed):
     raw[1::2, 0::2], raw[1::2, 1::2] = p[2], p[3]
     return raw
 
+def gbrg_to_rggb_channels(p):
+    """Reorder [G1,B,R,G2] to the repository's RGGB checkpoint order [R,G1,G2,B]."""
+    p = np.asarray(p)
+    if p.ndim != 3 or p.shape[0] != 4:
+        raise ValueError("expected [4,H/2,W/2]")
+    return np.ascontiguousarray(p[[2, 0, 3, 1]])
+
+def rggb_to_gbrg_channels(p):
+    """Reorder canonical [R,G1,G2,B] channels back to sensor [G1,B,R,G2]."""
+    p = np.asarray(p)
+    if p.ndim != 3 or p.shape[0] != 4:
+        raise ValueError("expected [4,H/2,W/2]")
+    return np.ascontiguousarray(p[[1, 3, 0, 2]])
+
 def black_level_vector(black_level):
-    """Return black levels in packed order [G1,B,R,G2]."""
     b = np.asarray(black_level, dtype=np.float32).reshape(-1)
     if b.size == 1:
         b = np.repeat(b, 4)
@@ -52,7 +62,7 @@ def black_level_vector(black_level):
     return b
 
 def normalize_packed_gbrg(packed_u16, black_level=240, white_level=4095):
-    """Black-level correct and normalize to linear float32; preserve negatives."""
+    """BLC and normalize to linear float32; preserve negative values."""
     p = np.asarray(packed_u16, dtype=np.float32)
     if p.ndim != 3 or p.shape[0] != 4:
         raise ValueError("packed input must have shape [4,H/2,W/2]")
@@ -63,7 +73,7 @@ def normalize_packed_gbrg(packed_u16, black_level=240, white_level=4095):
     return ((p - bl) / span).astype(np.float32)
 
 def save_preview_png(raw_u16, output_path, black_level=240, white_level=4095, gamma=2.2):
-    """Save a quick-look GBRG demosaic PNG; this is not a calibrated ISP output."""
+    """Save a quick-look GBRG demosaic PNG; not a calibrated ISP output."""
     import cv2
     raw = np.asarray(raw_u16, dtype=np.float32)
     if raw.ndim != 2:
