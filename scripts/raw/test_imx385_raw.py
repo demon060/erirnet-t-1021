@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""NumPy-only tests for IMX385 RAW12 GBRG packing and normalization."""
+"""NumPy-only tests for IMX385 RAW12 GBRG packing and channel conversion."""
 import tempfile
 from pathlib import Path
 import numpy as np
-from basicsr.utils.imx385_raw import read_raw12_u16, pack_gbrg, unpack_gbrg, normalize_packed_gbrg
+from basicsr.utils.imx385_raw import (
+    read_raw12_u16, pack_gbrg, unpack_gbrg, normalize_packed_gbrg,
+    gbrg_to_rggb_channels, rggb_to_gbrg_channels,
+)
 
 def main():
     raw = np.array([[101, 202, 101, 202],
@@ -14,6 +17,9 @@ def main():
     assert packed.shape == (4, 2, 2)
     assert [int(packed[i, 0, 0]) for i in range(4)] == [101, 202, 303, 404]
     assert np.array_equal(unpack_gbrg(packed), raw)
+    model_order = gbrg_to_rggb_channels(packed)
+    assert [int(model_order[i, 0, 0]) for i in range(4)] == [303, 101, 404, 202]
+    assert np.array_equal(rggb_to_gbrg_channels(model_order), packed)
     words = np.array([0, 240, 2048, 4095], dtype=np.uint16)
     with tempfile.TemporaryDirectory() as td:
         lsb, msb = Path(td)/"lsb.bin", Path(td)/"msb.bin"
