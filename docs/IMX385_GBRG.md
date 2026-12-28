@@ -49,3 +49,25 @@ That file is not a bit-exact copy of the sensor RAW.
 At 1920x1080x20, a uint16 frame stream is about 82.9 MB/s before overhead.
 The 1 TOPS figure is a peak operation rate, not a sustained throughput guarantee;
 make the MAC/OPS convention and measured utilization explicit.
+
+
+## Model channel compatibility
+
+The existing ERIRNet-T and RAW NAFNet checkpoint paths in this repository were built around canonical packed RGGB channel semantics [R,G1,G2,B]. The IMX385 sensor packer emits [G1,B,R,G2]. The new inference entry point therefore permutes sensor channels to [R,G1,G2,B] before model execution and applies the inverse permutation to the output. Do not feed [G1,B,R,G2] directly to an RGGB-trained checkpoint.
+
+For the C pre/post-processing path in deploy/c/nafnet_raw_io.[ch], compile with -DNAF_BAYER_GBRG to read the GBRG mosaic while preserving the model's canonical channel order. bl[4] remains in canonical model order [R,G1,G2,B]. This C adapter is for the 5-input-channel RAW NAFNetTiny pipeline; it does not itself provide a compiled ERIRNet-T runtime.
+
+## ERIRNet-T PC inference
+
+After a compatible ERIRNet-T checkpoint is available:
+
+    python scripts/raw/imx385_erir_infer.py \
+      --input capture.bin \
+      --checkpoint erir_tiny_stage3_best.pth \
+      --output-prefix results/imx385 \
+      --alignment lsb \
+      --black-level 240 \
+      --core 256 --halo 64 \
+      --check-tile
+
+The script saves linear float32 NPY, uint16-container RAW output, and a demosaiced PNG preview. --check-tile compares tiled inference against whole-frame inference; inspect the reported error before selecting deployment tile and halo. The existing ERIRNet-T architecture is documented in this repository as an approximate reconstruction, not Samsung's official source.
