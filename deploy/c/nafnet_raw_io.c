@@ -34,10 +34,18 @@ void naf_load_tile(const naf_gat_t *t, const uint16_t *raw, int W, int h, int w,
         for (int tx = 0; tx < NAF_TILE; tx++) {
             int px = reflect(px0 + tx - NAF_HALO, w);
             const uint16_t *s = raw + (2 * py) * W + 2 * px;
+#ifdef NAF_BAYER_GBRG
+            /* Sensor mosaic: G1 B / R G2. Network channel order remains R,G1,G2,B. */
+            in[NAF_IN_IDX(0, ty, tx)] = t->lut_q[LCH(0)][CODE(s[W])];       /* R  */
+            in[NAF_IN_IDX(1, ty, tx)] = t->lut_q[LCH(1)][CODE(s[0])];       /* G1 */
+            in[NAF_IN_IDX(2, ty, tx)] = t->lut_q[LCH(2)][CODE(s[W + 1])];   /* G2 */
+            in[NAF_IN_IDX(3, ty, tx)] = t->lut_q[LCH(3)][CODE(s[1])];       /* B  */
+#else
             in[NAF_IN_IDX(0, ty, tx)] = t->lut_q[LCH(0)][CODE(s[0])];       /* R  */
             in[NAF_IN_IDX(1, ty, tx)] = t->lut_q[LCH(1)][CODE(s[1])];       /* G1 */
             in[NAF_IN_IDX(2, ty, tx)] = t->lut_q[LCH(2)][CODE(s[W])];       /* G2 */
             in[NAF_IN_IDX(3, ty, tx)] = t->lut_q[LCH(3)][CODE(s[W + 1])];   /* B  */
+#endif
             in[NAF_IN_IDX(4, ty, tx)] = t->q_sig;
         }
     }
@@ -53,7 +61,14 @@ void naf_store_tile(const naf_gat_t *t, const uint16_t *raw, uint16_t *dst, int 
             for (int x = 0; x < NAF_CORE; x++) {
                 int px = px0 + x;
                 if (px >= w) break;
+#ifdef NAF_BAYER_GBRG
+                /* Model channels [R,G1,G2,B] mapped back into sensor GBRG mosaic. */
+                static const int dy[4] = {1, 0, 1, 0};
+                static const int dx[4] = {0, 0, 1, 1};
+                int ry = 2 * py + dy[c], rx = 2 * px + dx[c];
+#else
                 int ry = 2 * py + (c >> 1), rx = 2 * px + (c & 1);
+#endif
                 int v = raw[ry * W + rx];
                 float r = (float)res[NAF_RES_IDX(c, NAF_HALO + y, NAF_HALO + x)] * NAF_RES_STEP;
                 float g = t->lut_g[LCH(c)][CODE(v)] + t->sigma * r;

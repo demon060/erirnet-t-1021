@@ -3,7 +3,9 @@
  *
  * 布局:默认 CHW。多数 NPU 用 NHWC:编译时加 -DNAF_NHWC。
  * 黑电平逐通道不同:加 -DNAF_LUT_CH=4(LUT 占用 4 倍)。
- * 位深:默认 12bit(LUT 4096 项)。其它位深改 NAF_LUT_N,或改成"右移后查表"。 */
+ * 位深:默认 12bit(LUT 4096 项)。其它位深改 NAF_LUT_N,或改成"右移后查表"。
+ * IMX385 GBRG:编译时加 -DNAF_BAYER_GBRG。传感器像素按 GBRG 读取,
+ * 但网络通道仍为 RGGB canonical [R,G1,G2,B];bl[4] 也按网络通道顺序传入。 */
 #ifndef NAFNET_RAW_IO_H
 #define NAFNET_RAW_IO_H
 #include <stdint.h>

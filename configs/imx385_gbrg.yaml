@@ -1,0 +1,31 @@
+# Sensor-specific baseline. Verify word alignment and Bayer phase on real captures.
+sensor:
+  name: Sony IMX385
+  width: 1920
+  height: 1080
+  bit_depth: 12
+  storage: uint16
+  bytes_per_pixel: 2
+  byte_order: little
+  alignment: lsb
+  bayer_pattern: GBRG
+  packed_channel_order: [G1, B, R, G2]
+  model_channel_order: [R, G1, G2, B]
+  sensor_to_model_channel_index: [2, 0, 3, 1]
+  black_level: [240, 240, 240, 240]
+  white_level: 4095
+  analog_gain_db: 30.0
+  gain_register: "0x12C"
+deployment:
+  target_fps: 20
+  frame_period_ms: 50
+  precision: int8
+  npu_peak_tops: 1.0
+  sram_limit_bytes: 1048576
+  include_input_output_weights_activations_workspace: true
+  raw_tile_core_packed: 64
+  raw_tile_halo_packed: 24
+
+# core/halo are starting values, not validated model settings.
+# Fit noise_table_json from IMX385 dark/flat calibration at this exact gain.
+# Odd x/y sensor crop offsets change the effective Bayer phase.
