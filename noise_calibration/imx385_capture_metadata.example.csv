@@ -1,0 +1,8 @@
+folder,gain_code,shs,exposure_ms
+tp_video2_0.003lux,720,1,39.9
+tp_video3_0.01lux,720,1,39.9
+tp_video4_0.033lux,500,1,39.9
+tp_video5_0.1lux,450,1,39.9
+tp_video6_0.33lux,300,500,22.159
+tp_video7_1lux,300,800,11.487
+tp_video8_3.3lux,300,1050,2.6
